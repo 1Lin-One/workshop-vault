@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -17,7 +17,7 @@
     <nav class="nav" aria-label="主导航">
       <a href="upload.html">＋ 添加作品</a>
       <a href="README.md" target="_blank" rel="noopener">使用说明</a>
-      <a href="https://muse.ai/" target="_blank" rel="noopener">Muse 云端</a>
+      <a href="https://github.com/1Lin-One/workshop-vault" target="_blank" rel="noopener">GitHub 仓库</a>
     </nav>
   </div>
 
@@ -74,7 +74,7 @@
     <article class="info-card">
       <span class="info-icon">03</span>
       <h3>云端备份</h3>
-      <p>Muse 云端工作区保存一份长期副本：<code>~/workspace/user/web-repo/</code>。需要外部协助时可让 Muse 在该目录继续工作。</p>
+      <p>公网镜像由 GitHub Pages 提供；Muse 云端也保存一份长期副本：<code>~/workspace/user/web-repo/</code>。需要外部协助时可让 Muse 在该目录继续工作。</p>
     </article>
   </section>
 </main>
@@ -93,6 +93,8 @@
   const stateEl = document.getElementById('server-state');
   const updatedEl = document.getElementById('footer-updated');
   let works = [];
+  let staticMode = false;
+  const GITHUB_REPO = 'https://github.com/1Lin-One/workshop-vault';
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -135,8 +137,10 @@
       const open = el('a', 'button primary small', '打开作品');
       open.href = work.entry || ('works/' + work.slug + '/index.html');
       actions.append(open);
-      const zip = el('a', 'button small ghost', '下载 ZIP');
-      zip.href = 'api/download/' + encodeURIComponent(work.slug) + '.zip';
+      const zip = el('a', 'button small ghost', staticMode ? 'GitHub 目录' : '下载 ZIP');
+      zip.href = staticMode
+        ? GITHUB_REPO + '/tree/main/works/' + encodeURIComponent(work.slug)
+        : 'api/download/' + encodeURIComponent(work.slug) + '.zip';
       actions.append(zip);
       card.append(actions);
       grid.append(card);
@@ -151,25 +155,37 @@
     }));
   }
 
+  function adaptLinks() {
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    document.querySelectorAll('a[href="upload.html"]').forEach(function (a) {
+      a.href = local ? 'upload.html' : GITHUB_REPO + '/upload/main';
+      if (!local && a.textContent.includes('添加')) a.textContent = '＋ 向 GitHub 添加';
+    });
+  }
+
   async function load() {
+    let data;
     try {
       const res = await fetch('api/works?ts=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      works = Array.isArray(data.works) ? data.works : [];
-      countEl.textContent = String(works.length);
-      sizeEl.textContent = new Blob([JSON.stringify(data)]).size + ' B';
-      stateEl.textContent = '在线';
-      updatedEl.textContent = '最后更新：' + (data.updatedAt || '未知') + ' · 服务运行中';
-      render(works);
+      data = await res.json();
+      staticMode = false;
     } catch (err) {
-      stateEl.textContent = '离线';
-      updatedEl.textContent = '索引接口不可用；请用仓库自带服务器打开，或运行 start-repo.ps1。';
-      console.warn(err);
+      const res = await fetch('repository.json?ts=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('无法读取仓库索引');
+      data = await res.json();
+      staticMode = true;
     }
+    works = Array.isArray(data.works) ? data.works : [];
+    countEl.textContent = String(works.length);
+    sizeEl.textContent = new Blob([JSON.stringify(data)]).size + ' B';
+    stateEl.textContent = staticMode ? 'Pages 静态' : '本地在线';
+    updatedEl.textContent = '最后更新：' + (data.updatedAt || '未知') + (staticMode ? ' · GitHub Pages 公网镜像' : ' · 本地服务运行中');
+    render(works);
   }
 
   search.addEventListener('input', applyFilter);
+  adaptLinks();
   load();
 })();
 </script>

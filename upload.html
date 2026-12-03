@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -16,7 +16,7 @@
     <nav class="nav" aria-label="主导航">
       <a href="./">← 返回首页</a>
       <a href="README.md" target="_blank" rel="noopener">使用说明</a>
-      <a href="https://muse.ai/" target="_blank" rel="noopener">Muse 云端</a>
+      <a href="https://github.com/1Lin-One/workshop-vault" target="_blank" rel="noopener">GitHub 仓库</a>
     </nav>
   </div>
 </header>
@@ -26,6 +26,10 @@
     <p class="eyebrow">ADD TO REPOSITORY</p>
     <h1>添加新作品</h1>
     <p class="subtitle">上传一个或多个文件，或直接选择整个作品文件夹。服务端会保存到 <code>works/&lt;slug&gt;/</code>，自动更新仓库索引并生成下载入口。</p>
+    <div id="static-notice" class="static-notice hidden">
+      <strong>当前是 GitHub Pages 公网静态镜像，不能直接写入文件。</strong>
+      <span>请使用 <a href="https://github.com/1Lin-One/workshop-vault/upload/main" target="_blank" rel="noopener">GitHub 网页上传</a>，或在本机打开 <code>http://localhost:8765/upload.html</code> 使用完整上传功能。</span>
+    </div>
   </div>
 
   <form id="upload-form" class="upload-form">
@@ -115,8 +119,17 @@
   const slugInput = document.getElementById('slug');
   const overwriteInput = document.getElementById('overwrite');
   const MAX_TOTAL = 20 * 1024 * 1024;
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const staticNotice = document.getElementById('static-notice');
   let selectedFiles = [];
   let slugTouched = false;
+
+  if (!isLocal) {
+    staticNotice.classList.remove('hidden');
+    form.querySelectorAll('input, select, textarea, button').forEach(function (el) { el.disabled = true; });
+    submitBtn.textContent = '公网静态模式不可直接上传';
+    hint.textContent = '请回到本机使用完整上传功能，或到 GitHub 仓库添加文件。';
+  }
 
   slugInput.addEventListener('input', function () { slugTouched = true; });
   titleInput.addEventListener('input', function () {
@@ -211,6 +224,7 @@
 
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
+    if (!isLocal) return;
     if (!selectedFiles.length) {
       setStatus('请先选择要保存的文件或文件夹。', 'error');
       return;

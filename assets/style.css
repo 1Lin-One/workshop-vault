@@ -177,3 +177,13 @@ h2 { margin: 0; font-size: clamp(1.55rem, 3vw, 2.25rem); letter-spacing: -0.025e
   .upload-form { padding: 18px; }
   .picker-head { align-items: flex-start; flex-direction: column; }
 }
+
+.static-notice {
+  display: flex; flex-direction: column; gap: 6px; margin-top: 18px;
+  padding: 14px 16px; border: 1px solid rgba(255, 178, 88, 0.45);
+  border-radius: 14px; background: rgba(255, 178, 88, 0.09);
+  color: var(--text); font-size: 0.88rem;
+}
+.static-notice strong { color: #ffbd66; }
+.static-notice span { color: var(--muted); }
+.static-notice a { color: var(--accent-2); }

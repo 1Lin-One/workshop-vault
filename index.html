@@ -1,0 +1,177 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人作品仓库 · 长期保存网页与资料</title>
+<meta name="description" content="长期维护的个人网页作品仓库：游戏、工具、文档和资料统一保存、索引与下载。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="topbar">
+    <a class="brand" href="./" aria-label="返回仓库首页">
+      <span class="brand-mark">M</span>
+      <span>作品仓库<small>WORKSHOP VAULT</small></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="upload.html">＋ 添加作品</a>
+      <a href="README.md" target="_blank" rel="noopener">使用说明</a>
+      <a href="https://muse.ai/" target="_blank" rel="noopener">Muse 云端</a>
+    </nav>
+  </div>
+
+  <section class="hero">
+    <p class="eyebrow">PERSONAL WEB REPOSITORY</p>
+    <h1>一个网址，长期保存作品与资料。</h1>
+    <p class="subtitle">这里不是一次性游戏页面，而是可持续追加的个人网页仓库。作品统一放在 <code>works/&lt;slug&gt;/</code>，首页自动索引，未来新对话可以直接复用，不必反复搬运和重复生成。</p>
+    <div class="hero-actions">
+      <a class="button primary" href="#works">浏览作品</a>
+      <a class="button" href="upload.html">上传新作品</a>
+      <a class="button ghost" href="api/works" target="_blank" rel="noopener">查看索引 JSON</a>
+    </div>
+    <div class="stats" aria-label="仓库统计">
+      <div><strong id="work-count">1</strong><span>作品</span></div>
+      <div><strong id="saved-size">—</strong><span>索引体积</span></div>
+      <div><strong id="server-state">检测中</strong><span>本地服务</span></div>
+    </div>
+  </section>
+</header>
+<main>
+  <section id="works" class="section">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">LIBRARY</p>
+        <h2>作品索引</h2>
+      </div>
+      <label class="search">
+        <span class="sr-only">搜索作品</span>
+        <input id="search" type="search" placeholder="搜索标题、说明或标签…" autocomplete="off">
+      </label>
+    </div>
+    <div id="works-grid" class="works-grid" aria-live="polite">
+      <article class="work-card">
+        <div class="card-top"><span class="badge">GAME</span><span class="date">2026-12-03</span></div>
+        <h3><a href="works/tetris/index.html">俄罗斯方块</a></h3>
+        <p>经典俄罗斯方块：方向键 / WASD 操作，支持触屏按钮、暂停、计分、等级加速、下一个方块预览和最高分本地保存。</p>
+        <div class="tags"><span>游戏</span><span>Canvas</span><span>键盘</span><span>触屏</span></div>
+        <div class="card-actions"><a class="button primary small" href="works/tetris/index.html">打开作品</a></div>
+      </article>
+    </div>
+    <p id="empty-state" class="empty hidden">没有匹配的作品。</p>
+  </section>
+  <section class="section info-grid">
+    <article class="info-card">
+      <span class="info-icon">01</span>
+      <h3>统一存放</h3>
+      <p>一个作品一个文件夹，入口统一为 <code>index.html</code>。临时文件、缓存和 <code>node_modules</code> 不进入仓库。</p>
+    </article>
+    <article class="info-card">
+      <span class="info-icon">02</span>
+      <h3>浏览器可维护</h3>
+      <p>通过「添加作品」页面选择文件或整个文件夹即可入库；后台同步更新 <code>repository.json</code> 与首页索引。</p>
+    </article>
+    <article class="info-card">
+      <span class="info-icon">03</span>
+      <h3>云端备份</h3>
+      <p>Muse 云端工作区保存一份长期副本：<code>~/workspace/user/web-repo/</code>。需要外部协助时可让 Muse 在该目录继续工作。</p>
+    </article>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p>仓库位置：<code>D:\deepseek\workshop\muse-tetris\vault</code></p>
+  <p id="footer-updated">正在读取仓库信息…</p>
+</footer>
+<script>
+(function () {
+  const grid = document.getElementById('works-grid');
+  const search = document.getElementById('search');
+  const empty = document.getElementById('empty-state');
+  const countEl = document.getElementById('work-count');
+  const sizeEl = document.getElementById('saved-size');
+  const stateEl = document.getElementById('server-state');
+  const updatedEl = document.getElementById('footer-updated');
+  let works = [];
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function typeLabel(type) {
+    const map = { game: 'GAME', tool: 'TOOL', doc: 'DOC', page: 'PAGE', data: 'DATA' };
+    return map[String(type || 'page').toLowerCase()] || 'WORK';
+  }
+
+  function render(list) {
+    grid.replaceChildren();
+    if (!list.length) {
+      empty.classList.remove('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    list.forEach(function (work) {
+      const card = el('article', 'work-card');
+      const top = el('div', 'card-top');
+      top.append(el('span', 'badge', typeLabel(work.type)));
+      top.append(el('span', 'date', work.createdAt || '未标注日期'));
+      card.append(top);
+
+      const h3 = el('h3');
+      const link = el('a', '', work.title || work.slug);
+      link.href = work.entry || ('works/' + work.slug + '/index.html');
+      h3.append(link);
+      card.append(h3);
+      card.append(el('p', '', work.description || '暂无说明。'));
+
+      const tags = el('div', 'tags');
+      (work.tags || []).forEach(function (tag) { tags.append(el('span', '', tag)); });
+      if (tags.childElementCount) card.append(tags);
+
+      const actions = el('div', 'card-actions');
+      const open = el('a', 'button primary small', '打开作品');
+      open.href = work.entry || ('works/' + work.slug + '/index.html');
+      actions.append(open);
+      const zip = el('a', 'button small ghost', '下载 ZIP');
+      zip.href = 'api/download/' + encodeURIComponent(work.slug) + '.zip';
+      actions.append(zip);
+      card.append(actions);
+      grid.append(card);
+    });
+  }
+
+  function applyFilter() {
+    const q = search.value.trim().toLowerCase();
+    if (!q) return render(works);
+    render(works.filter(function (w) {
+      return [w.title, w.description, w.slug, (w.tags || []).join(' ')].join(' ').toLowerCase().includes(q);
+    }));
+  }
+
+  async function load() {
+    try {
+      const res = await fetch('api/works?ts=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      works = Array.isArray(data.works) ? data.works : [];
+      countEl.textContent = String(works.length);
+      sizeEl.textContent = new Blob([JSON.stringify(data)]).size + ' B';
+      stateEl.textContent = '在线';
+      updatedEl.textContent = '最后更新：' + (data.updatedAt || '未知') + ' · 服务运行中';
+      render(works);
+    } catch (err) {
+      stateEl.textContent = '离线';
+      updatedEl.textContent = '索引接口不可用；请用仓库自带服务器打开，或运行 start-repo.ps1。';
+      console.warn(err);
+    }
+  }
+
+  search.addEventListener('input', applyFilter);
+  load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>俄罗斯方块 · 我的作品</title>
+<meta name="description" content="可直接在浏览器里玩的俄罗斯方块：键盘和触屏都能操作。">
+<link rel="stylesheet" href="tetris.css">
+</head>
+<body>
+<header>
+  <p class="back"><a href="../../index.html">← 返回作品索引</a></p>
+  <h1>俄罗斯方块</h1>
+</header>
+
+<main class="layout">
+  <section class="board-wrap" aria-label="游戏区">
+    <canvas id="board" width="300" height="600" aria-label="俄罗斯方块棋盘"></canvas>
+    <div id="overlay" class="overlay hidden">
+      <p id="overlay-text">已暂停</p>
+      <button id="overlay-button" type="button">继续</button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="stat"><span>分数</span><strong id="score">0</strong></div>
+    <div class="stat"><span>最高分</span><strong id="best">0</strong></div>
+    <div class="stat"><span>消除行</span><strong id="lines">0</strong></div>
+    <div class="stat"><span>等级</span><strong id="level">1</strong></div>
+
+    <div class="next">
+      <span>下一个</span>
+      <canvas id="next" width="120" height="120" aria-label="下一个方块预览"></canvas>
+    </div>
+
+    <div class="controls">
+      <button id="start" type="button">开始 / 重新开始</button>
+      <button id="pause" type="button">暂停</button>
+    </div>
+
+    <div class="touch" aria-label="触屏控制">
+      <button data-action="left" type="button">←</button>
+      <button data-action="rotate" type="button">⟳</button>
+      <button data-action="right" type="button">→</button>
+      <button data-action="down" type="button">↓</button>
+      <button data-action="drop" type="button">⤓ 直落</button>
+    </div>
+
+    <p class="help">
+      键盘：← → 移动 · ↑ / X 旋转 · ↓ 加速下落 · 空格直落 · P 暂停 · Enter 开始<br>
+      触屏：用上面的按钮操作。
+    </p>
+  </aside>
+</main>
+
+<script src="tetris.js"></script>
+</body>
+</html>

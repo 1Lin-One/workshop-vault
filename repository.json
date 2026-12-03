@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "title": "个人网页作品仓库",
+  "description": "长期维护的网页作品与资料仓库。所有作品统一放在 works/<slug>/，首页通过 repository.json 自动索引。",
+  "updatedAt": "2026-12-03T09:43:21+08:00",
+  "cloudMirror": "Muse 云端工作区：~/workspace/user/web-repo/",
+  "works": [
+    {
+      "slug": "tetris",
+      "title": "俄罗斯方块",
+      "description": "经典俄罗斯方块：方向键 / WASD 操作，支持触屏按钮、暂停、计分、等级加速、下一个方块预览和最高分本地保存。",
+      "entry": "works/tetris/index.html",
+      "type": "game",
+      "tags": [
+        "游戏",
+        "Canvas",
+        "键盘",
+        "触屏"
+      ],
+      "createdAt": "2026-12-03"
+    }
+  ]
+}

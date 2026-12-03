@@ -1,0 +1,267 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>添加作品 · 个人作品仓库</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="topbar">
+    <a class="brand" href="./" aria-label="返回仓库首页">
+      <span class="brand-mark">M</span>
+      <span>作品仓库<small>WORKSHOP VAULT</small></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="./">← 返回首页</a>
+      <a href="README.md" target="_blank" rel="noopener">使用说明</a>
+      <a href="https://muse.ai/" target="_blank" rel="noopener">Muse 云端</a>
+    </nav>
+  </div>
+</header>
+
+<main class="upload-main">
+  <div class="upload-intro">
+    <p class="eyebrow">ADD TO REPOSITORY</p>
+    <h1>添加新作品</h1>
+    <p class="subtitle">上传一个或多个文件，或直接选择整个作品文件夹。服务端会保存到 <code>works/&lt;slug&gt;/</code>，自动更新仓库索引并生成下载入口。</p>
+  </div>
+
+  <form id="upload-form" class="upload-form">
+    <div class="form-grid">
+      <label>
+        <span>作品标题 *</span>
+        <input id="title" name="title" type="text" maxlength="80" required placeholder="例如：俄罗斯方块">
+      </label>
+      <label>
+        <span>目录 slug *</span>
+        <input id="slug" name="slug" type="text" maxlength="64" pattern="[a-z0-9][a-z0-9-]{0,63}" required placeholder="例如：tetris">
+        <small>仅小写英文、数字和连字符，作为文件夹名。</small>
+      </label>
+    </div>
+
+    <label>
+      <span>作品说明</span>
+      <textarea id="description" name="description" rows="3" maxlength="500" placeholder="一句话说明这个作品能做什么。"></textarea>
+    </label>
+
+    <div class="form-grid">
+      <label>
+        <span>类型</span>
+        <select id="type" name="type">
+          <option value="game">游戏</option>
+          <option value="tool">工具</option>
+          <option value="page" selected>网页</option>
+          <option value="doc">文档</option>
+          <option value="data">资料 / 数据</option>
+        </select>
+      </label>
+      <label>
+        <span>标签</span>
+        <input id="tags" name="tags" type="text" maxlength="120" placeholder="游戏, Canvas, 触屏">
+        <small>多个标签用逗号分隔。</small>
+      </label>
+    </div>
+
+    <div class="upload-picker">
+      <div class="picker-head">
+        <strong>选择作品文件</strong>
+        <span>单次合计不超过 20 MB</span>
+      </div>
+      <div class="picker-actions">
+        <label class="button primary small file-button">
+          选择文件
+          <input id="files" type="file" multiple hidden>
+        </label>
+        <label class="button small file-button">
+          选择整个文件夹
+          <input id="folder" type="file" webkitdirectory directory multiple hidden>
+        </label>
+        <button id="clear-files" class="button small ghost" type="button">清空选择</button>
+      </div>
+      <p id="file-hint" class="picker-hint">请选择作品文件夹，入口文件建议命名为 index.html。</p>
+      <ul id="file-list" class="file-list"></ul>
+    </div>
+
+    <label class="check-line">
+      <input id="overwrite" type="checkbox">
+      <span>如果同名作品已存在，覆盖它</span>
+    </label>
+
+    <div class="form-actions">
+      <button id="submit" class="button primary" type="submit">保存到仓库</button>
+      <a class="button ghost" href="./">取消</a>
+    </div>
+    <p id="status" class="status" role="status"></p>
+  </form>
+</main>
+
+<footer class="site-footer">
+  <p>API 端点：<code>POST /api/works</code> · 索引：<code>GET /api/works</code></p>
+  <p>仅供本机使用。浏览器页面与仓库服务必须来自同一地址。</p>
+</footer>
+<script>
+(function () {
+  const form = document.getElementById('upload-form');
+  const filesInput = document.getElementById('files');
+  const folderInput = document.getElementById('folder');
+  const clearBtn = document.getElementById('clear-files');
+  const fileList = document.getElementById('file-list');
+  const hint = document.getElementById('file-hint');
+  const status = document.getElementById('status');
+  const submitBtn = document.getElementById('submit');
+  const titleInput = document.getElementById('title');
+  const slugInput = document.getElementById('slug');
+  const overwriteInput = document.getElementById('overwrite');
+  const MAX_TOTAL = 20 * 1024 * 1024;
+  let selectedFiles = [];
+  let slugTouched = false;
+
+  slugInput.addEventListener('input', function () { slugTouched = true; });
+  titleInput.addEventListener('input', function () {
+    if (slugTouched || slugInput.value.trim()) return;
+    slugInput.value = 'work-' + Date.now().toString(36);
+  });
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+  }
+
+  function safePaths() {
+    const entries = selectedFiles.map(function (file) {
+      return { file: file, path: (file.webkitRelativePath || file.name).replace(/\\/g, '/') };
+    });
+    if (entries.length > 1) {
+      const first = entries[0].path.split('/');
+      if (first.length > 1) {
+        const root = first[0];
+        const sameRoot = entries.every(function (item) {
+          const parts = item.path.split('/');
+          return parts.length > 1 && parts[0] === root;
+        });
+        if (sameRoot) {
+          entries.forEach(function (item) { item.path = item.path.split('/').slice(1).join('/'); });
+        }
+      }
+    }
+    return entries;
+  }
+
+  function updateFileList() {
+    fileList.replaceChildren();
+    if (!selectedFiles.length) {
+      hint.textContent = '请选择作品文件夹，入口文件建议命名为 index.html。';
+      return;
+    }
+    const total = selectedFiles.reduce(function (sum, f) { return sum + f.size; }, 0);
+    hint.textContent = '已选择 ' + selectedFiles.length + ' 个文件，合计 ' + formatSize(total) + '。';
+    safePaths().slice(0, 30).forEach(function (item) {
+      const li = document.createElement('li');
+      li.textContent = item.path + ' · ' + formatSize(item.file.size);
+      fileList.append(li);
+    });
+    if (selectedFiles.length > 30) {
+      const li = document.createElement('li');
+      li.textContent = '…另有 ' + (selectedFiles.length - 30) + ' 个文件';
+      fileList.append(li);
+    }
+  }
+
+  function pick(input, event) {
+    if (input === filesInput) folderInput.value = '';
+    else filesInput.value = '';
+    selectedFiles = Array.from(event.target.files || []);
+    updateFileList();
+  }
+  filesInput.addEventListener('change', function (e) { pick(filesInput, e); });
+  folderInput.addEventListener('change', function (e) { pick(folderInput, e); });
+  clearBtn.addEventListener('click', function () {
+    selectedFiles = [];
+    filesInput.value = '';
+    folderInput.value = '';
+    updateFileList();
+  });
+
+  function bufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(bufferToBase64(reader.result)); };
+      reader.onerror = function () { reject(reader.error || new Error('读取文件失败')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function setStatus(text, kind) {
+    status.textContent = text;
+    status.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!selectedFiles.length) {
+      setStatus('请先选择要保存的文件或文件夹。', 'error');
+      return;
+    }
+    const total = selectedFiles.reduce(function (sum, f) { return sum + f.size; }, 0);
+    if (total > MAX_TOTAL) {
+      setStatus('文件合计超过 20 MB，请先精简后再上传。', 'error');
+      return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = '正在保存…';
+    setStatus('正在读取并上传文件，请稍候。');
+    try {
+      const entries = safePaths();
+      const files = [];
+      for (let i = 0; i < entries.length; i++) {
+        files.push({ path: entries[i].path, contentBase64: await readFile(entries[i].file) });
+      }
+      const payload = {
+        title: titleInput.value.trim(),
+        slug: slugInput.value.trim(),
+        description: document.getElementById('description').value.trim(),
+        type: document.getElementById('type').value,
+        tags: document.getElementById('tags').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+        overwrite: overwriteInput.checked,
+        files: files
+      };
+      const res = await fetch('api/works', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      setStatus('保存成功。作品入口：' + data.work.entry, 'ok');
+      const link = document.createElement('a');
+      link.className = 'button primary small';
+      link.href = data.work.entry;
+      link.textContent = '立即打开作品';
+      status.append(document.createElement('br'), link);
+      form.reset();
+      selectedFiles = [];
+      updateFileList();
+    } catch (err) {
+      setStatus('保存失败：' + err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '保存到仓库';
+    }
+  });
+})();
+</script>
+</body>
+</html>
